@@ -40,10 +40,11 @@ try {
 
   const ticket = (ctx, n, requester) => as(ctx, "INSERT INTO tickets (tenant_id, number, subject, description, requester_id) VALUES ($1, $2, 's', 'd', $3) RETURNING id", [ctx.tenant, n, requester]).then((r) => r.rows[0].id);
   const t1 = await ticket(A, 1, reqA1);
-  await ticket(A, 2, reqA2);
+  const t2 = await ticket(A, 2, reqA2);
   await ticket(B, 1, agentB);
   await as(A, "INSERT INTO ticket_messages (tenant_id, ticket_id, author_id, kind, body) VALUES ($1, $2, $3, 'public', 'hello')", [tA, t1, agentA]);
   await as(A, "INSERT INTO ticket_messages (tenant_id, ticket_id, author_id, kind, body) VALUES ($1, $2, $3, 'internal', 'private')", [tA, t1, agentA]);
+  await as(A, "INSERT INTO ticket_messages (tenant_id, ticket_id, author_id, kind, body) VALUES ($1, $2, $3, 'public', 'on the other requester ticket')", [tA, t2, agentA]);
 
   const n = "SELECT COUNT(*) AS n FROM tickets";
   check("tenant A sees only its own 2 tickets", (await count(A, n)) === 2);
@@ -60,6 +61,13 @@ try {
   catch { blocked = true; }
   await client.query("ROLLBACK TO wrong_tenant");
   check("tenant A cannot write into tenant B", blocked);
+
+  await client.query("SAVEPOINT other_ticket");
+  let blockedMessage = false;
+  try { await as(R1, "INSERT INTO ticket_messages (tenant_id, ticket_id, author_id, kind, body) VALUES ($1, $2, $3, 'public', 'sneaky')", [tA, t2, reqA1]); }
+  catch { blockedMessage = true; }
+  await client.query("ROLLBACK TO other_ticket");
+  check("a requester cannot write on someone else's ticket", blockedMessage);
 } finally {
   await client.query("ROLLBACK").catch(() => {});
   client.release();

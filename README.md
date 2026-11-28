@@ -32,3 +32,11 @@ Still sample data: tickets, replies and counts. Saving them is milestone 3.
 Not built yet: invitations, password recovery, sign-in rate limiting, workspace switching.
 
 Setup: see `docs/MERGING.md`.
+
+## Milestone 3 (added)
+
+Real: tickets saved per workspace with their own numbering (#1, #2, ...), new-ticket form, search and status filter, public replies, internal notes, status, priority and assignee changes, a live dashboard, and an AI suggester that reads the real thread (public messages only). A new database rule stops a requester from reading or writing on someone else's ticket, and `npm run isolation-check` now proves it.
+
+Setup after unzipping over milestone 2: `npm run migrate` (applies `002_tickets.sql`), then `npm run isolation-check`, `npm run typecheck`, `npm run dev`.
+
+Not built yet: attachments (they need file storage), invitations (so requester screens can only be tried through the isolation check for now), teams and categories, email notifications, password recovery, subscriptions, reports.

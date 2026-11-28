@@ -33,3 +33,6 @@ export function Panel({ title, children }: { title: string; children: React.Reac
     </section>
   );
 }
+
+export const when = (date: Date | string) =>
+  new Date(date).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" });

@@ -91,7 +91,7 @@ export default function Shell() {
         </nav>
 
         <p role="note" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
-          Sign-in, workspaces and permissions are real. Tickets, replies and counts are still sample data until milestone 3.
+          Tickets, replies and notes are saved to your database. Knowledge base, reports, teams, settings and billing are not built yet.
         </p>
 
         <main className="p-4 md:p-6">

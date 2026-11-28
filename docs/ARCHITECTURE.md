@@ -58,7 +58,7 @@ None are needed for milestone 1. Later:
 5. Subscriptions and entitlements
 6. Knowledge base, reporting, SLA
 
-## 7. What is mock in milestone 1
+## 7. What was mock in milestone 1 (historical; see the README for current status)
 
 | Real | Mock |
 |---|---|

@@ -7,6 +7,7 @@ export default [
   layout("routes/shell.tsx", [
     index("routes/dashboard.tsx"),
     route("tickets", "routes/tickets.tsx"),
+    route("tickets/new", "routes/tickets.new.tsx"),
     route("tickets/:ticketId", "routes/ticket.tsx"),
     route("knowledge-base", "routes/planned.tsx", { id: "knowledge-base" }),
     route("reports", "routes/planned.tsx", { id: "reports" }),
