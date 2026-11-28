@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { NavLink, Outlet } from "react-router";
+import { Form, NavLink, Outlet, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import { BookOpen, ClipboardList, CreditCard, LayoutDashboard, Settings, Ticket, Users } from "lucide-react";
 
+import { requireMember } from "../.server/auth";
 import { roleLabels, type Role, type ShellContext } from "../lib/data";
 
 type NavItem = { to: string; label: string; icon: typeof Ticket; roles: Role[] };
@@ -43,8 +43,24 @@ function NavLinks({ role }: { role: Role }) {
   );
 }
 
+const roleMap: Record<string, Role> = {
+  workspace_admin: "admin",
+  support_manager: "manager",
+  support_agent: "agent",
+  requester: "requester",
+};
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  const member = await requireMember(request);
+
+  return {
+    member: { name: member.name, tenantName: member.tenantName, role: roleMap[member.role] ?? "requester" },
+  };
+}
+
 export default function Shell() {
-  const [role, setRole] = useState<Role>("manager");
+  const { member } = useLoaderData<typeof loader>();
+  const role = member.role;
   const context: ShellContext = { role };
 
   return (
@@ -54,26 +70,20 @@ export default function Shell() {
         <nav aria-label="Main" className="flex flex-col gap-1">
           <NavLinks role={role} />
         </nav>
-        <p className="mt-auto px-3 text-xs text-slate-600">Acme Co. (sample workspace)</p>
+        <p className="mt-auto px-3 text-xs text-slate-600">{member.tenantName}</p>
       </aside>
 
       <div className="min-w-0 flex-1">
         <header className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
           <p className="text-sm font-semibold md:hidden">Helpdesk</p>
-          <label className="ml-auto flex items-center gap-2 text-sm text-slate-700">
-            Viewing as
-            <select
-              value={role}
-              onChange={(event) => setRole(event.target.value as Role)}
-              className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
-            >
-              {(Object.keys(roleLabels) as Role[]).map((key) => (
-                <option key={key} value={key}>
-                  {roleLabels[key]}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="ml-auto flex items-center gap-3 text-sm">
+            <span className="text-slate-700">
+              {member.name} <span className="text-slate-600">({roleLabels[role]})</span>
+            </span>
+            <Form method="post" action="/auth/signout">
+              <button className="rounded-md border border-slate-300 px-2 py-1 hover:bg-slate-100">Sign out</button>
+            </Form>
+          </div>
         </header>
 
         <nav aria-label="Main (mobile)" className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-2 py-2 md:hidden">
@@ -81,7 +91,7 @@ export default function Shell() {
         </nav>
 
         <p role="note" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
-          Prototype with sample data. There is no sign-in, database or real permission check yet, and the role switcher only changes what this screen shows.
+          Sign-in, workspaces and permissions are real. Tickets, replies and counts are still sample data until milestone 3.
         </p>
 
         <main className="p-4 md:p-6">
