@@ -58,7 +58,7 @@ export default function Tickets() {
                 <tr key={t.number}>
                   <td className="px-4 py-2.5">
                     <Link to={`/tickets/${t.number}`} className="font-medium text-brand hover:underline">#{t.number} {t.subject}</Link>
-                    {isStaff ? <span className="block text-xs text-slate-600">From {t.requester}</span> : null}
+                    <span className="block text-xs text-slate-600">{[isStaff ? `From ${t.requester}` : null, t.category, t.team].filter(Boolean).join(" · ")}</span>
                   </td>
                   <td className="px-4 py-2.5"><StatusBadge status={t.status} /></td>
                   <td className="px-4 py-2.5"><PriorityBadge priority={t.priority} /></td>

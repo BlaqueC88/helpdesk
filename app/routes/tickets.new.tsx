@@ -3,11 +3,12 @@ import { data, Form, Link, redirect, useActionData, useLoaderData, useNavigation
 import { requireMember } from "../.server/auth";
 import { can } from "../.server/permissions";
 import { createTicket } from "../.server/tickets";
+import { getTicketOptions } from "../.server/workspace";
 import { priorities } from "../lib/data";
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const member = await requireMember(request);
-  return { canSetPriority: can(member.role, "tickets.update") };
+  return { canSetPriority: can(member.role, "tickets.update"), categories: (await getTicketOptions(member)).categories };
 }
 
 export async function action({ request }: ActionFunctionArgs) {
@@ -20,7 +21,7 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 export default function NewTicket() {
-  const { canSetPriority } = useLoaderData<typeof loader>();
+  const { canSetPriority, categories } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const busy = useNavigation().state !== "idle";
   const input = "mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm";
@@ -33,6 +34,14 @@ export default function NewTicket() {
       <Form method="post" className="space-y-4">
         <label className="block text-sm">Subject<input name="subject" required minLength={3} maxLength={150} className={input} /></label>
         <label className="block text-sm">What do you need help with?<textarea name="description" required minLength={5} maxLength={5000} rows={6} className={input} /></label>
+        {categories.length > 0 ? (
+          <label className="block text-sm">Category
+            <select name="category" defaultValue="" className={input}>
+              <option value="">No category</option>
+              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
+        ) : null}
         {canSetPriority ? (
           <label className="block text-sm">Priority
             <select name="priority" defaultValue="normal" className={input}>

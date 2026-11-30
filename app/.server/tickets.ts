@@ -16,6 +16,7 @@ const statuses = ["open", "pending", "resolved", "closed"] as const;
 const priorities = ["urgent", "high", "normal", "low"] as const;
 
 const newTicketSchema = z.object({
+  category: z.string().catch(""),
   subject: z.string().trim().min(3).max(150),
   description: z.string().trim().min(5).max(5000),
   priority: z.enum(priorities).catch("normal"),
@@ -31,10 +32,13 @@ export async function listTickets(member: Member, filter: { status: string; q: s
 
   return withTenant(ctxOf(member), async (c) => {
     const { rows } = await c.query(
-      `SELECT t.number, t.subject, t.status, t.priority, t.updated_at, r.name AS requester, a.name AS assignee
+      `SELECT t.number, t.subject, t.status, t.priority, t.updated_at, r.name AS requester, a.name AS assignee,
+              c.name AS category, tm.name AS team
        FROM tickets t
        JOIN users r ON r.id = t.requester_id
        LEFT JOIN users a ON a.id = t.assignee_id
+       LEFT JOIN categories c ON c.tenant_id = t.tenant_id AND c.id = t.category_id
+       LEFT JOIN teams tm ON tm.tenant_id = t.tenant_id AND tm.id = t.team_id
        WHERE t.tenant_id = $1
          AND ($2::text IS NULL OR t.status = $2)
          AND ($3::text IS NULL OR t.subject ILIKE $3 OR t.number::text = $4)
@@ -50,6 +54,8 @@ export async function listTickets(member: Member, filter: { status: string; q: s
       priority: r.priority as Priority,
       requester: r.requester as string,
       assignee: (r.assignee as string | null) ?? null,
+      category: (r.category as string | null) ?? null,
+      team: staffRoles.includes(member.role) ? ((r.team as string | null) ?? null) : null,
       updatedAt: r.updated_at as Date,
     }));
   });
@@ -61,11 +67,13 @@ export async function getTicket(member: Member, number: number) {
   return withTenant(ctxOf(member), async (c) => {
     const t = (
       await c.query(
-        `SELECT t.id, t.number, t.subject, t.description, t.status, t.priority, t.assignee_id,
-                t.created_at, t.updated_at, r.name AS requester, a.name AS assignee
+        `SELECT t.id, t.number, t.subject, t.description, t.status, t.priority, t.assignee_id, t.category_id, t.team_id,
+                t.created_at, t.updated_at, r.name AS requester, a.name AS assignee, c.name AS category, tm.name AS team
          FROM tickets t
          JOIN users r ON r.id = t.requester_id
          LEFT JOIN users a ON a.id = t.assignee_id
+         LEFT JOIN categories c ON c.tenant_id = t.tenant_id AND c.id = t.category_id
+         LEFT JOIN teams tm ON tm.tenant_id = t.tenant_id AND tm.id = t.team_id
          WHERE t.tenant_id = $1 AND t.number = $2`,
         [member.tenantId, number]
       )
@@ -94,6 +102,10 @@ export async function getTicket(member: Member, number: number) {
         requester: t.requester as string,
         assignee: (t.assignee as string | null) ?? null,
         assigneeId: (t.assignee_id as string | null) ?? null,
+        categoryId: (t.category_id as string | null) ?? null,
+        teamId: staffRoles.includes(member.role) ? ((t.team_id as string | null) ?? null) : null,
+        category: (t.category as string | null) ?? null,
+        team: staffRoles.includes(member.role) ? ((t.team as string | null) ?? null) : null,
         createdAt: t.created_at as Date,
         updatedAt: t.updated_at as Date,
       },
@@ -120,17 +132,31 @@ export async function createTicket(member: Member, input: unknown): Promise<{ ok
   const priority = member.role === "requester" ? "normal" : parsed.data.priority;
 
   const number = await withTenant(ctxOf(member), async (c) => {
+    let categoryId: string | null = null;
+    let teamId: string | null = null;
+
+    if (parsed.data.category) {
+      const found = z.uuid().safeParse(parsed.data.category).success
+        ? (await c.query("SELECT id, default_team_id FROM categories WHERE tenant_id = $1 AND id = $2", [member.tenantId, parsed.data.category])).rows[0]
+        : undefined;
+      if (!found) return null;
+      categoryId = found.id as string;
+      teamId = (found.default_team_id as string | null) ?? null;
+    }
+
     const next = await c.query(
       "UPDATE tenant_counters SET next_ticket_number = next_ticket_number + 1 WHERE tenant_id = $1 RETURNING next_ticket_number - 1 AS number",
       [member.tenantId]
     );
     await c.query(
-      "INSERT INTO tickets (tenant_id, number, subject, description, priority, requester_id) VALUES ($1, $2, $3, $4, $5, $6)",
-      [member.tenantId, next.rows[0].number, parsed.data.subject, parsed.data.description, priority, member.userId]
+      "INSERT INTO tickets (tenant_id, number, subject, description, priority, requester_id, category_id, team_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+      [member.tenantId, next.rows[0].number, parsed.data.subject, parsed.data.description, priority, member.userId, categoryId, teamId]
     );
 
     return next.rows[0].number as number;
   });
+
+  if (number === null) return { ok: false, error: "Choose a category from this workspace." };
 
   return { ok: true, number };
 }
@@ -180,7 +206,7 @@ export async function listAssignable(member: Member) {
 export async function updateTicket(
   member: Member,
   number: number,
-  input: { status: unknown; priority: unknown; assignee?: unknown }
+  input: { status: unknown; priority: unknown; assignee?: unknown; category?: unknown; team?: unknown }
 ): Promise<{ ok: true } | Fail> {
   requireCan(member.role, "tickets.update");
 
@@ -201,20 +227,38 @@ export async function updateTicket(
     }
   }
 
-  const { rowCount } = await withTenant(ctxOf(member), (c) =>
-    c.query(
-      `UPDATE tickets SET
-         status = $3::text,
-         priority = $4::text,
-         assignee_id = CASE WHEN $5::boolean THEN $6::uuid ELSE assignee_id END,
-         resolved_at = CASE WHEN $3::text IN ('resolved', 'closed') THEN COALESCE(resolved_at, NOW()) ELSE NULL END,
-         updated_at = NOW()
-       WHERE tenant_id = $1 AND number = $2`,
-      [member.tenantId, number, parsed.data.status, parsed.data.priority, assigneeGiven, assignee]
-    )
-  );
+  const pick = (value: unknown) => {
+    if (typeof value !== "string") return { given: false, id: null as string | null, valid: true };
+    if (value === "") return { given: true, id: null as string | null, valid: true };
+    const id = z.uuid().safeParse(value);
+    return { given: true, id: id.success ? id.data : null, valid: id.success };
+  };
+  const cat = pick(input.category);
+  const team = pick(input.team);
+  if (!cat.valid || !team.valid) return { ok: false, error: "Choose a category and team from this workspace." };
 
-  return rowCount ? { ok: true } : { ok: false, error: "Ticket not found." };
+  try {
+    const { rowCount } = await withTenant(ctxOf(member), (c) =>
+      c.query(
+        `UPDATE tickets SET
+           status = $3::text,
+           priority = $4::text,
+           assignee_id = CASE WHEN $5::boolean THEN $6::uuid ELSE assignee_id END,
+           category_id = CASE WHEN $7::boolean THEN $8::uuid ELSE category_id END,
+           team_id = CASE WHEN $9::boolean THEN $10::uuid ELSE team_id END,
+           resolved_at = CASE WHEN $3::text IN ('resolved', 'closed') THEN COALESCE(resolved_at, NOW()) ELSE NULL END,
+           updated_at = NOW()
+         WHERE tenant_id = $1 AND number = $2`,
+        [member.tenantId, number, parsed.data.status, parsed.data.priority, assigneeGiven, assignee, cat.given, cat.id, team.given, team.id]
+      )
+    );
+
+    return rowCount ? { ok: true } : { ok: false, error: "Ticket not found." };
+  } catch (error) {
+    // 23503 = foreign-key violation: the category or team belongs to another workspace or does not exist.
+    if ((error as { code?: string }).code === "23503") return { ok: false, error: "Choose a category and team from this workspace." };
+    throw error;
+  }
 }
 
 export async function getDashboard(member: Member) {

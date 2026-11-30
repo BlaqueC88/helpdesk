@@ -42,6 +42,8 @@ try {
   const t1 = await ticket(A, 1, reqA1);
   const t2 = await ticket(A, 2, reqA2);
   await ticket(B, 1, agentB);
+  await as(A, "INSERT INTO teams (tenant_id, name) VALUES ($1, 'Support')", [tA]);
+  await as(B, "INSERT INTO teams (tenant_id, name) VALUES ($1, 'Support')", [tB]);
   await as(A, "INSERT INTO ticket_messages (tenant_id, ticket_id, author_id, kind, body) VALUES ($1, $2, $3, 'public', 'hello')", [tA, t1, agentA]);
   await as(A, "INSERT INTO ticket_messages (tenant_id, ticket_id, author_id, kind, body) VALUES ($1, $2, $3, 'internal', 'private')", [tA, t1, agentA]);
   await as(A, "INSERT INTO ticket_messages (tenant_id, ticket_id, author_id, kind, body) VALUES ($1, $2, $3, 'public', 'on the other requester ticket')", [tA, t2, agentA]);
@@ -68,6 +70,8 @@ try {
   catch { blockedMessage = true; }
   await client.query("ROLLBACK TO other_ticket");
   check("a requester cannot write on someone else's ticket", blockedMessage);
+  check("each workspace sees only its own teams", (await count(A, "SELECT COUNT(*) AS n FROM teams")) === 1 && (await count(B, "SELECT COUNT(*) AS n FROM teams")) === 1);
+  check("no workspace context sees no teams", (await count({}, "SELECT COUNT(*) AS n FROM teams")) === 0);
 } finally {
   await client.query("ROLLBACK").catch(() => {});
   client.release();

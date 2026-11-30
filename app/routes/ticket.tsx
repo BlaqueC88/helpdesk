@@ -7,6 +7,7 @@ import { requireMember } from "../.server/auth";
 import { consumeMonthly, getEntitlement } from "../.server/entitlements";
 import { can, requireCan } from "../.server/permissions";
 import { addMessage, getTicket, listAssignable, updateTicket } from "../.server/tickets";
+import { getTicketOptions } from "../.server/workspace";
 import { priorities, statuses } from "../lib/data";
 import { Panel, PriorityBadge, StatusBadge, when } from "../lib/ui";
 
@@ -26,6 +27,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       assign: can(member.role, "tickets.assign"),
     },
     assignable: can(member.role, "tickets.assign") ? await listAssignable(member) : [],
+    options: await getTicketOptions(member),
   };
 }
 
@@ -46,6 +48,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
       status: form.get("status"),
       priority: form.get("priority"),
       assignee: form.has("assignee") ? form.get("assignee") : undefined,
+      category: form.has("category") ? form.get("category") : undefined,
+      team: form.has("team") ? form.get("team") : undefined,
     });
     return result.ok ? { updated: true as const } : data({ error: result.error }, { status: 400 });
   }
@@ -79,7 +83,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 }
 
 export default function TicketDetail() {
-  const { ticket, conversation, can: allowed, assignable } = useLoaderData<typeof loader>();
+  const { ticket, conversation, can: allowed, assignable, options } = useLoaderData<typeof loader>();
   const compose = useFetcher<typeof action>();
   const details = useFetcher<typeof action>();
   const [text, setText] = useState("");
@@ -156,6 +160,8 @@ export default function TicketDetail() {
                   </select>
                 </label>
               ) : null}
+              <label className="block">Category<select name="category" defaultValue={ticket.categoryId ?? ""} className={field.replace(" capitalize", "")}><option value="">None</option>{options.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+              <label className="block">Team<select name="team" defaultValue={ticket.teamId ?? ""} className={field.replace(" capitalize", "")}><option value="">None</option>{options.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
               {detailsError ? <p role="alert" className="text-red-700">{detailsError}</p> : null}
               <button disabled={details.state !== "idle"} className="rounded-md border border-slate-300 px-3 py-1.5 font-medium hover:bg-slate-50 disabled:opacity-60">{details.state !== "idle" ? "Saving..." : "Save changes"}</button>
             </details.Form>
@@ -164,6 +170,8 @@ export default function TicketDetail() {
             {[
               ["Requester", ticket.requester],
               ["Assignee", ticket.assignee ?? "Unassigned"],
+              ["Category", ticket.category ?? "None"],
+              ...(allowed.update ? [["Team", ticket.team ?? "None"]] : []),
               ["Opened", when(ticket.createdAt)],
               ["Updated", when(ticket.updatedAt)],
             ].map(([label, value]) => (

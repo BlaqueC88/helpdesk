@@ -13,8 +13,7 @@ const nav: NavItem[] = [
   { to: "/tickets", label: "Tickets", icon: Ticket, roles: everyone },
   { to: "/knowledge-base", label: "Knowledge base", icon: BookOpen, roles: everyone },
   { to: "/reports", label: "Reports", icon: ClipboardList, roles: ["admin", "manager"] },
-  { to: "/teams", label: "Teams", icon: Users, roles: ["admin", "manager"] },
-  { to: "/settings", label: "Settings", icon: Settings, roles: ["admin"] },
+  { to: "/settings", label: "Settings", icon: Settings, roles: ["admin", "manager"] },
   { to: "/billing", label: "Billing", icon: CreditCard, roles: ["admin"] },
 ];
 
@@ -54,7 +53,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const member = await requireMember(request);
 
   return {
-    member: { name: member.name, tenantName: member.tenantName, role: roleMap[member.role] ?? "requester" },
+    member: { name: member.name, tenantName: member.tenantName, role: roleMap[member.role] ?? "requester", brandColor: member.brandColor },
   };
 }
 
@@ -62,9 +61,12 @@ export default function Shell() {
   const { member } = useLoaderData<typeof loader>();
   const role = member.role;
   const context: ShellContext = { role };
+  const brandStyle = member.brandColor
+    ? ({ "--color-brand": member.brandColor, "--color-brand-soft": `color-mix(in srgb, ${member.brandColor} 10%, white)` } as React.CSSProperties)
+    : undefined;
 
   return (
-    <div className="min-h-screen md:flex">
+    <div className="min-h-screen md:flex" style={brandStyle}>
       <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-white p-4 md:flex">
         <p className="px-3 pb-4 text-lg font-bold tracking-tight">Helpdesk</p>
         <nav aria-label="Main" className="flex flex-col gap-1">

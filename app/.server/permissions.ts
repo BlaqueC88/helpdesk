@@ -2,6 +2,7 @@ export type MemberRole = "workspace_admin" | "support_manager" | "support_agent"
 
 const staff = ["workspace_admin", "support_manager", "support_agent"] as const;
 const everyone = [...staff, "requester"] as const;
+export const staffRoles: string[] = [...staff];
 
 // One table decides who may do what. Pages never compare role names themselves.
 const matrix = {
@@ -13,6 +14,8 @@ const matrix = {
   "tickets.assign": ["workspace_admin", "support_manager"],
   "notes.create": staff,
   "teams.manage": ["workspace_admin", "support_manager"],
+  "categories.manage": ["workspace_admin", "support_manager"],
+  "settings.manage": ["workspace_admin"],
   "members.manage": ["workspace_admin"],
   "billing.manage": ["workspace_admin"],
 } as const satisfies Record<string, readonly MemberRole[]>;

@@ -17,7 +17,8 @@ const sessionCookie = createCookie("helpdesk_session", {
 });
 
 const ROUNDS = Number(process.env.BCRYPT_ROUNDS ?? 12);
-const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+export const hashPassword = (password: string) => bcrypt.hash(password, ROUNDS);
+export const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
 const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 const signUpSchema = z.object({
@@ -37,6 +38,7 @@ export type Member = {
   tenantId: string;
   tenantName: string;
   role: MemberRole;
+  brandColor: string | null;
 };
 
 let dummy: string | undefined;
@@ -45,7 +47,7 @@ const dummyHash = async () => (dummy ??= await bcrypt.hash("not-a-real-password"
 const slugify = (text: string) =>
   text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "workspace";
 
-async function createSession(userId: string): Promise<string> {
+export async function createSession(userId: string): Promise<string> {
   const token = randomBytes(32).toString("base64url");
 
   await pool.query(
@@ -121,7 +123,7 @@ export async function getMember(request: Request): Promise<Member | null> {
   if (typeof token !== "string") return null;
 
   const { rows } = await pool.query(
-    `SELECT u.id AS user_id, u.name, u.email, t.id AS tenant_id, t.name AS tenant_name, m.role
+    `SELECT u.id AS user_id, u.name, u.email, t.id AS tenant_id, t.name AS tenant_name, t.settings->>'brandColor' AS brand_color, m.role
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      JOIN memberships m ON m.user_id = u.id
@@ -135,7 +137,7 @@ export async function getMember(request: Request): Promise<Member | null> {
   const row = rows[0];
   if (!row) return null;
 
-  return { userId: row.user_id, name: row.name, email: row.email, tenantId: row.tenant_id, tenantName: row.tenant_name, role: row.role };
+  return { userId: row.user_id, name: row.name, email: row.email, tenantId: row.tenant_id, tenantName: row.tenant_name, role: row.role, brandColor: row.brand_color ?? null };
 }
 
 export async function requireMember(request: Request): Promise<Member> {
