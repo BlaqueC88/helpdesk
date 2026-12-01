@@ -44,6 +44,8 @@ try {
   await ticket(B, 1, agentB);
   await as(A, "INSERT INTO teams (tenant_id, name) VALUES ($1, 'Support')", [tA]);
   await as(B, "INSERT INTO teams (tenant_id, name) VALUES ($1, 'Support')", [tB]);
+  await as(A, "INSERT INTO kb_articles (tenant_id, title, body, published) VALUES ($1, 'Published', 'public body text', TRUE), ($1, 'Draft', 'draft body text', FALSE)", [tA]);
+  await as(B, "INSERT INTO kb_articles (tenant_id, title, body, published) VALUES ($1, 'B article', 'b body text here', TRUE)", [tB]);
   await as(A, "INSERT INTO ticket_messages (tenant_id, ticket_id, author_id, kind, body) VALUES ($1, $2, $3, 'public', 'hello')", [tA, t1, agentA]);
   await as(A, "INSERT INTO ticket_messages (tenant_id, ticket_id, author_id, kind, body) VALUES ($1, $2, $3, 'internal', 'private')", [tA, t1, agentA]);
   await as(A, "INSERT INTO ticket_messages (tenant_id, ticket_id, author_id, kind, body) VALUES ($1, $2, $3, 'public', 'on the other requester ticket')", [tA, t2, agentA]);
@@ -72,6 +74,9 @@ try {
   check("a requester cannot write on someone else's ticket", blockedMessage);
   check("each workspace sees only its own teams", (await count(A, "SELECT COUNT(*) AS n FROM teams")) === 1 && (await count(B, "SELECT COUNT(*) AS n FROM teams")) === 1);
   check("no workspace context sees no teams", (await count({}, "SELECT COUNT(*) AS n FROM teams")) === 0);
+  check("a requester sees only published articles", (await count(R1, "SELECT COUNT(*) AS n FROM kb_articles")) === 1);
+  check("staff see draft articles too", (await count(A, "SELECT COUNT(*) AS n FROM kb_articles")) === 2);
+  check("a workspace sees only its own articles", (await count(B, "SELECT COUNT(*) AS n FROM kb_articles")) === 1);
 } finally {
   await client.query("ROLLBACK").catch(() => {});
   client.release();

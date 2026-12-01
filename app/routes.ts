@@ -10,8 +10,11 @@ export default [
     route("tickets", "routes/tickets.tsx"),
     route("tickets/new", "routes/tickets.new.tsx"),
     route("tickets/:ticketId", "routes/ticket.tsx"),
-    route("knowledge-base", "routes/planned.tsx", { id: "knowledge-base" }),
-    route("reports", "routes/planned.tsx", { id: "reports" }),
+    route("knowledge-base", "routes/kb.index.tsx"),
+    route("knowledge-base/new", "routes/kb.new.tsx"),
+    route("knowledge-base/suggest", "routes/kb.suggest.tsx"),
+    route("knowledge-base/:articleId", "routes/kb.article.tsx"),
+    route("reports", "routes/reports.tsx"),
     route("settings", "routes/settings.tsx", [
       index("routes/settings.index.tsx"),
       route("members", "routes/settings.members.tsx"),

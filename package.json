@@ -8,7 +8,8 @@
     "start": "react-router-serve ./build/server/index.js",
     "typecheck": "react-router typegen && tsc",
     "migrate": "node --env-file=.env db/migrate.mjs",
-    "isolation-check": "node --env-file=.env db/isolation-check.mjs"
+    "isolation-check": "node --env-file=.env db/isolation-check.mjs",
+    "seed-demo": "node --env-file=.env db/seed-demo.mjs"
   },
   "dependencies": {
     "@react-router/node": "8.3.1",

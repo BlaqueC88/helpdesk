@@ -16,6 +16,8 @@ const matrix = {
   "teams.manage": ["workspace_admin", "support_manager"],
   "categories.manage": ["workspace_admin", "support_manager"],
   "settings.manage": ["workspace_admin"],
+  "reports.view": ["workspace_admin", "support_manager"],
+  "kb.manage": staff,
   "members.manage": ["workspace_admin"],
   "billing.manage": ["workspace_admin"],
 } as const satisfies Record<string, readonly MemberRole[]>;

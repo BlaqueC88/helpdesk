@@ -48,3 +48,11 @@ Real: invitations (a one-time link, a 7-day expiry, only a hash stored), a membe
 Setup after unzipping over milestone 3: `npm run migrate` (applies `003_workspace.sql`), then `npm run isolation-check`, `npm run typecheck`, `npm run dev`. No new packages.
 
 Not built yet: email sending (invite links are copied by hand), inviting an existing account into a second workspace, removing a member, password recovery, sign-in rate limiting, attachments, notification and workflow settings, subscriptions, reports, knowledge base.
+
+## Milestone 5 (added)
+
+Real: a searchable knowledge base (Postgres full-text search; drafts hidden from requesters by the database), help-article suggestions while a requester types a new ticket, and a reports page: tickets per day, first-response and resolution times (median and average), SLA compliance against targets per priority, and agent workload. `npm run seed-demo` creates a demo workspace with 30 days of sample activity (`admin@acme-demo.test`, password in the script output).
+
+Setup after unzipping over milestone 4: `npm run migrate` (applies `004_reports_kb.sql`), `npm run isolation-check` (now fourteen checks), `npm run typecheck`, then `npm run seed-demo` and `npm run dev`.
+
+Not built yet: per-workspace SLA targets and business hours, article categories and attachments, scheduled report emails, subscriptions and billing, email sending, password recovery, sign-in rate limiting.

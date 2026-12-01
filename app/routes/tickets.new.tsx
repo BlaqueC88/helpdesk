@@ -1,4 +1,5 @@
-import { data, Form, Link, redirect, useActionData, useLoaderData, useNavigation, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
+import { useEffect, useState } from "react";
+import { data, Form, Link, redirect, useActionData, useFetcher, useLoaderData, useNavigation, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 
 import { requireMember } from "../.server/auth";
 import { can } from "../.server/permissions";
@@ -25,6 +26,17 @@ export default function NewTicket() {
   const result = useActionData<typeof action>();
   const busy = useNavigation().state !== "idle";
   const input = "mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm";
+  const [subject, setSubject] = useState("");
+  const finder = useFetcher<typeof import("./kb.suggest").loader>();
+  const suggestions = subject.trim().length >= 4 ? (finder.data?.articles ?? []) : [];
+
+  // Suggest published help articles while the person types, before they send a ticket.
+  useEffect(() => {
+    const text = subject.trim();
+    if (text.length < 4) return;
+    const timer = setTimeout(() => finder.load(`/knowledge-base/suggest?q=${encodeURIComponent(text)}`), 400);
+    return () => clearTimeout(timer);
+  }, [subject]);
 
   return (
     <div className="max-w-xl space-y-4">
@@ -32,7 +44,15 @@ export default function NewTicket() {
       <h1 className="text-xl font-semibold">New ticket</h1>
 
       <Form method="post" className="space-y-4">
-        <label className="block text-sm">Subject<input name="subject" required minLength={3} maxLength={150} className={input} /></label>
+        <label className="block text-sm">Subject<input name="subject" value={subject} onChange={(e) => setSubject(e.target.value)} required minLength={3} maxLength={150} className={input} /></label>
+        {suggestions.length > 0 ? (
+          <aside className="rounded-md border border-sky-200 bg-sky-50 p-3 text-sm">
+            <p className="font-medium text-sky-900">These articles might already answer this</p>
+            <ul className="mt-1 list-disc pl-5">
+              {suggestions.map((a) => <li key={a.id}><Link to={`/knowledge-base/${a.id}`} target="_blank" rel="noopener" className="text-brand hover:underline">{a.title}</Link></li>)}
+            </ul>
+          </aside>
+        ) : null}
         <label className="block text-sm">What do you need help with?<textarea name="description" required minLength={5} maxLength={5000} rows={6} className={input} /></label>
         {categories.length > 0 ? (
           <label className="block text-sm">Category

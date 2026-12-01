@@ -36,3 +36,10 @@ export function Panel({ title, children }: { title: string; children: React.Reac
 
 export const when = (date: Date | string) =>
   new Date(date).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" });
+
+export function duration(minutes: number | null) {
+  if (minutes === null) return "No data";
+  if (minutes < 60) return `${Math.round(minutes)} min`;
+  const hours = minutes / 60;
+  return hours < 48 ? `${hours.toFixed(1)} h` : `${(hours / 24).toFixed(1)} days`;
+}
