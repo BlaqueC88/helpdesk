@@ -1,6 +1,6 @@
 # Architecture proposal
 
-Status: proposal. Milestone 1 (this project) builds the interface prototype only. None of the server parts below exist yet.
+Status: the design below is built through milestone 5 (see the README for what exists and what does not).
 
 ## 1. Stack
 
@@ -51,27 +51,27 @@ None are needed for milestone 1. Later:
 
 ## 6. Milestones
 
-1. Prototype (this project): shell, design tokens, routes, sample data
-2. Database, tenants, sign-up and sign-in, invitations, roles enforced on the server
-3. Tickets saved: numbering, replies, internal notes, attachments
-4. Live dashboard, teams, categories, workspace settings
-5. Subscriptions and entitlements
-6. Knowledge base, reporting, SLA
+1. Interface prototype (done)
+2. Accounts, sessions, tenant isolation, plan limits, AI reply suggester (done)
+3. Saved tickets, replies, internal notes, live dashboard (done)
+4. Invitations, members, teams, categories, workspace branding (done)
+5. Knowledge base, reports and SLA, demo data (done)
+6. Hardening: rate limiting, security headers, automated tests
+7. Later: subscriptions and billing, email, attachments
 
-## 7. What was mock in milestone 1 (historical; see the README for current status)
+## 7. Patterns reused from my Wosa project
 
-| Real | Mock |
+| Wosa | Helpdesk |
 |---|---|
-| Layout, navigation, design tokens, responsive behaviour, routes | All tickets, people, counts and activity (`app/lib/data.ts`) |
-| Status and priority badges, empty states | The role switcher (it only changes the screen) |
-| | Search and filter (they run on sample data in the browser) |
-| | Reply box (disabled) |
+| Express routes and controllers | Loaders and actions in `app/routes` |
+| express-session and connect-pg-simple | `sessions` table with a hashed token, `app/.server/auth.ts` |
+| bcryptjs | Same package |
+| Joi and `validateBody` | zod schemas |
+| `db/pool.js` and `db/migrate.js` | `app/.server/db.ts` and `db/migrate.mjs` |
+| `requireAuth` and `requireRole` | `requireMember` and `can()` |
+| Order status rules enforced on the server | Ticket permission rules in one table |
 
-## 8. Merging with Wosa
-
-Reusable almost as is: `db/migrate.js`, `db/pool.js`, session and password logic, validation, the status-transition pattern from orders. Not reusable as is: the Express routes and the separate-origin cookie setup. Copy files across deliberately, one module at a time, and keep Wosa's repository untouched.
-
-## 9. Decisions to confirm before milestone 2
+## 8. Open decisions
 
 1. Shared schema with row-level security (recommended) versus a schema or database per tenant.
 2. Billing provider.

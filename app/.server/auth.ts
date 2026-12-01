@@ -117,7 +117,7 @@ export async function signOut(request: Request): Promise<string> {
   return sessionCookie.serialize("", { maxAge: 0 });
 }
 
-// Milestone 2 uses the user's earliest workspace. Switching workspaces comes later.
+// Uses the user's earliest workspace for now. Switching workspaces comes later.
 export async function getMember(request: Request): Promise<Member | null> {
   const token = await sessionCookie.parse(request.headers.get("Cookie"));
   if (typeof token !== "string") return null;

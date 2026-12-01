@@ -28,12 +28,12 @@ export default function NewTicket() {
   const input = "mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm";
   const [subject, setSubject] = useState("");
   const finder = useFetcher<typeof import("./kb.suggest").loader>();
-  const suggestions = subject.trim().length >= 4 ? (finder.data?.articles ?? []) : [];
+  const suggestions = subject.trim().length >= 3 ? (finder.data?.articles ?? []) : [];
 
   // Suggest published help articles while the person types, before they send a ticket.
   useEffect(() => {
     const text = subject.trim();
-    if (text.length < 4) return;
+    if (text.length < 3) return;
     const timer = setTimeout(() => finder.load(`/knowledge-base/suggest?q=${encodeURIComponent(text)}`), 400);
     return () => clearTimeout(timer);
   }, [subject]);

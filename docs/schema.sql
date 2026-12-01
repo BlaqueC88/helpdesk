@@ -1,4 +1,4 @@
--- PROPOSAL ONLY. Milestone 1 does not apply this file.
+-- Design reference. The tables are created by the numbered files in db/migrations.
 -- One shared database and schema. Every tenant-owned table carries tenant_id.
 
 CREATE TABLE plans (

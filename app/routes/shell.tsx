@@ -93,7 +93,7 @@ export default function Shell() {
         </nav>
 
         <p role="note" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
-          Tickets, replies and notes are saved to your database. Knowledge base, reports, teams, settings and billing are not built yet.
+          Billing, email notifications and password recovery are not built yet.
         </p>
 
         <main className="p-4 md:p-6">

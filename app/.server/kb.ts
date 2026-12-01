@@ -48,16 +48,19 @@ export async function listArticles(member: Member, q: string) {
 }
 
 export async function suggestArticles(member: Member, q: string) {
-  const text = q.trim().slice(0, 100);
-  if (text.length < 3) return [];
+  // Prefix matching, so "vpn conn" already finds "connecting". Only letters and digits reach the query.
+  const terms = (q.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).slice(0, 6);
+  if (terms.join("").length < 3) return [];
+
+  const query = terms.map((term) => `${term}:*`).join(" & ");
 
   return withTenant(ctxOf(member), async (c) =>
     (
       await c.query(
-        `SELECT a.id, a.title FROM kb_articles a, websearch_to_tsquery('english', $2) query
+        `SELECT a.id, a.title FROM kb_articles a, to_tsquery('english', $2) query
          WHERE a.tenant_id = $1 AND a.published AND a.search @@ query
          ORDER BY ts_rank(a.search, query) DESC LIMIT 3`,
-        [member.tenantId, text]
+        [member.tenantId, query]
       )
     ).rows.map((r) => ({ id: r.id as string, title: r.title as string }))
   );
