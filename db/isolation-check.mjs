@@ -2,14 +2,21 @@
 // Everything runs in one transaction that is rolled back, so no data is left behind.
 import pg from "pg";
 
-const schema = process.env.DB_SCHEMA || "helpdesk";
-const pool = new pg.Pool({
-  database: process.env.DB_NAME, user: process.env.DB_USER, password: process.env.DB_PASSWORD || undefined,
-  host: process.env.DB_SOCKET_DIR || process.env.DB_HOST || "localhost", port: Number(process.env.DB_PORT ?? 5432),
-  options: `-c search_path=${schema}`,
-});
+import { appConfig } from "./connection.mjs";
+
+const pool = new pg.Pool(appConfig());
 
 const client = await pool.connect();
+
+// The checks mean nothing if the role can bypass row-level security, so stop early and say why.
+const me = (await client.query("SELECT current_user AS name, (rolsuper OR rolbypassrls) AS bypass FROM pg_roles WHERE rolname = current_user")).rows[0];
+if (me.bypass) {
+  console.log(`FAIL  connected as "${me.name}", which bypasses row-level security. Connect as the limited app role (DATABASE_URL) instead.`);
+  client.release();
+  await pool.end();
+  process.exit(1);
+}
+
 let failed = 0;
 const check = (name, ok) => { if (!ok) failed++; console.log(`${ok ? "PASS" : "FAIL"}  ${name}`); };
 

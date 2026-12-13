@@ -4,12 +4,9 @@
 import bcrypt from "bcryptjs";
 import pg from "pg";
 
-const schema = process.env.DB_SCHEMA || "helpdesk";
-const pool = new pg.Pool({
-  database: process.env.DB_NAME, user: process.env.DB_USER, password: process.env.DB_PASSWORD || undefined,
-  host: process.env.DB_SOCKET_DIR || process.env.DB_HOST || "localhost", port: Number(process.env.DB_PORT ?? 5432),
-  options: `-c search_path=${schema}`,
-});
+import { appConfig } from "./connection.mjs";
+
+const pool = new pg.Pool(appConfig());
 
 const PASSWORD = "DemoPass!2026";
 const DOMAIN = "acme-demo.test";

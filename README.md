@@ -52,6 +52,30 @@ The demo workspace uses `admin@acme-demo.test` (workspace admin), `manager@acme-
 
 Checks: `npm run typecheck` and `npm run isolation-check`.
 
+## Deploy to Vercel and Neon
+
+The app runs on Vercel and keeps its data in a Neon PostgreSQL database, in its own `helpdesk` schema, so it can share a database with other apps.
+
+**The database role matters.** Neon's default role (`neondb_owner`) bypasses row-level security, so an app connected as it would ignore every tenant-isolation policy. The app therefore connects as a separate limited role, and in production it refuses to start as a role that can bypass row-level security. `db/neon-setup.mjs` creates that role, and `npm run isolation-check` proves the policies apply to it.
+
+1. Put the owner's *direct* connection string and a new long random password in a local, git-ignored `.env.neon`:
+   ```
+   MIGRATE_URL=postgresql://neondb_owner:...@ep-xxxx.region.aws.neon.tech/neondb?sslmode=require
+   APP_DB_PASSWORD=<24+ letters and digits>
+   APP_DB_ROLE=helpdesk_app
+   ```
+2. Create the limited role, then the tables and their grants:
+   ```bash
+   node --env-file=.env.neon db/neon-setup.mjs
+   node --env-file=.env.neon db/migrate.mjs
+   ```
+3. Add `DATABASE_URL` to `.env.neon`: the *pooled* host (it contains `-pooler`) with user `helpdesk_app` and the new password. Then:
+   ```bash
+   node --env-file=.env.neon db/isolation-check.mjs   # all PASS
+   node --env-file=.env.neon db/seed-demo.mjs         # optional demo workspace
+   ```
+4. In Vercel, import the repo and set `DATABASE_URL` (the same pooled `helpdesk_app` string), `SESSION_SECRET` and optionally `ANTHROPIC_API_KEY`. Do not add the owner's `MIGRATE_URL` to Vercel.
+
 ## Project layout
 
 ```

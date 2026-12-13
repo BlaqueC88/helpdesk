@@ -1,30 +1,30 @@
 // Run with: npm run migrate   (loads .env). Everything lives in its own schema.
+//
+// On a hosted database (for example Neon) run it as the OWNER role by setting MIGRATE_URL, and set
+// APP_DB_ROLE to the limited role the app connects as. It then grants that role access to the tables.
+// The app role must NOT be able to bypass row-level security (see db/neon-setup.mjs).
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 
-const schema = process.env.DB_SCHEMA || "helpdesk";
-if (!/^[a-z_][a-z0-9_]*$/.test(schema)) throw new Error("DB_SCHEMA must be lowercase letters, digits and underscores.");
+import { adminConfig, identifier, schema } from "./connection.mjs";
 
+const appRole = process.env.APP_DB_ROLE ? identifier(process.env.APP_DB_ROLE, "APP_DB_ROLE") : null;
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "migrations");
-const pool = new pg.Pool({
-  database: process.env.DB_NAME,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD || undefined,
-  host: process.env.DB_SOCKET_DIR || process.env.DB_HOST || "localhost",
-  port: Number(process.env.DB_PORT ?? 5432),
-  options: `-c search_path=${schema}`,
-});
+
+// One direct connection, so the search_path set below stays for every statement.
+const client = new pg.Client(adminConfig());
+await client.connect();
 
 try {
-  await pool.query(`CREATE SCHEMA IF NOT EXISTS ${schema}`);
-  await pool.query("CREATE TABLE IF NOT EXISTS schema_migrations (filename TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
-  const done = new Set((await pool.query("SELECT filename FROM schema_migrations")).rows.map((r) => r.filename));
+  await client.query(`CREATE SCHEMA IF NOT EXISTS ${schema}`);
+  await client.query(`SET search_path TO ${schema}`);
+  await client.query("CREATE TABLE IF NOT EXISTS schema_migrations (filename TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+  const done = new Set((await client.query("SELECT filename FROM schema_migrations")).rows.map((r) => r.filename));
 
   for (const file of (await fs.readdir(dir)).filter((f) => f.endsWith(".sql")).sort()) {
     if (done.has(file)) continue;
-    const client = await pool.connect();
     try {
       await client.query("BEGIN");
       await client.query(await fs.readFile(path.join(dir, file), "utf8"));
@@ -32,13 +32,21 @@ try {
       await client.query("COMMIT");
       console.log(`Applied: ${file}`);
     } catch (error) {
-      await client.query("ROLLBACK");
+      await client.query("ROLLBACK").catch(() => {});
       throw error;
-    } finally {
-      client.release();
     }
   }
+
+  if (appRole) {
+    // Safe to repeat. Runs after every migration run, so tables added later are covered too.
+    await client.query(`GRANT USAGE ON SCHEMA ${schema} TO ${appRole}`);
+    await client.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${schema} TO ${appRole}`);
+    await client.query(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ${schema} TO ${appRole}`);
+    await client.query(`REVOKE ALL ON ${schema}.schema_migrations FROM ${appRole}`);
+    console.log(`Granted table access to ${appRole}.`);
+  }
+
   console.log("Migrations up to date.");
 } finally {
-  await pool.end();
+  await client.end();
 }
