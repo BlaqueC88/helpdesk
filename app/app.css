@@ -2,6 +2,7 @@
 
 @theme {
   --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Archivo", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
   --color-brand: #0f766e;
   --color-brand-soft: #f0fdfa;
 }

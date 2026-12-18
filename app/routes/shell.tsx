@@ -9,7 +9,7 @@ type NavItem = { to: string; label: string; icon: typeof Ticket; roles: Role[] }
 const everyone: Role[] = ["admin", "manager", "agent", "requester"];
 
 const nav: NavItem[] = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard, roles: ["admin", "manager", "agent"] },
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["admin", "manager", "agent"] },
   { to: "/tickets", label: "Tickets", icon: Ticket, roles: everyone },
   { to: "/knowledge-base", label: "Knowledge base", icon: BookOpen, roles: everyone },
   { to: "/reports", label: "Reports", icon: ClipboardList, roles: ["admin", "manager"] },
