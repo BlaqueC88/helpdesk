@@ -1,5 +1,5 @@
 // Run ONCE per database, as the owner role:
-//   node db/neon-setup.mjs
+//   node --env-file=.env.neon db/neon-setup.mjs
 //
 // Why this exists: the default Neon role (neondb_owner) can bypass row-level security, so an app that
 // connected as it would silently ignore every tenant-isolation policy. This script creates a separate,
@@ -26,6 +26,7 @@ try {
   // Neon's owner role may not restate SUPERUSER or BYPASSRLS on an existing role, so only the password changes then.
   await client.query(exists ? `ALTER ROLE ${role} PASSWORD ${secret}` : `CREATE ROLE ${role} LOGIN PASSWORD ${secret} NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`);
   await client.query(`CREATE SCHEMA IF NOT EXISTS ${schema}`);
+  // A pooled (PgBouncer) connection ignores startup options, so the schema is set as the role's default.
   await client.query(`ALTER ROLE ${role} SET search_path TO ${schema}`);
 
   const check = (await client.query("SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = $1", [role])).rows[0];

@@ -1,6 +1,7 @@
 import { data, Form, Link, redirect, useActionData, useNavigation, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 
 import { getMember, signIn } from "../.server/auth";
+import { guardSignIn, recordSignInFailure, tooManyResponse } from "../.server/limits";
 
 export async function loader({ request }: LoaderFunctionArgs) {
   if (await getMember(request)) throw redirect("/");
@@ -8,9 +9,18 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export async function action({ request }: ActionFunctionArgs) {
-  const result = await signIn(Object.fromEntries(await request.formData()));
+  const form = Object.fromEntries(await request.formData());
+  const email = typeof form.email === "string" ? form.email : "";
 
-  if (!result.ok) return data({ error: result.error }, { status: 400 });
+  const decision = await guardSignIn(request, email);
+  if (!decision.allowed) return tooManyResponse(decision);
+
+  const result = await signIn(form);
+
+  if (!result.ok) {
+    await recordSignInFailure(email);
+    return data({ error: result.error }, { status: 400 });
+  }
 
   return redirect("/", { headers: { "Set-Cookie": result.cookie } });
 }

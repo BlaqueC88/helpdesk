@@ -1,6 +1,7 @@
 import { data, Form, Link, redirect, useActionData, useNavigation, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 
 import { getMember, signUp } from "../.server/auth";
+import { guardSignUp, tooManyResponse } from "../.server/limits";
 
 export async function loader({ request }: LoaderFunctionArgs) {
   if (await getMember(request)) throw redirect("/");
@@ -8,6 +9,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export async function action({ request }: ActionFunctionArgs) {
+  const decision = await guardSignUp(request);
+  if (!decision.allowed) return tooManyResponse(decision);
+
   const result = await signUp(Object.fromEntries(await request.formData()));
 
   if (!result.ok) return data({ error: result.error }, { status: 400 });

@@ -1,5 +1,6 @@
 import { data, Form, Link, redirect, useActionData, useLoaderData, useNavigation, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 
+import { guardInviteAccept, tooManyResponse } from "../.server/limits";
 import { acceptInvitation, getInvitation } from "../.server/members";
 import { memberRoleLabels } from "../lib/data";
 
@@ -8,6 +9,9 @@ export async function loader({ params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
+  const decision = await guardInviteAccept(request);
+  if (!decision.allowed) return tooManyResponse(decision);
+
   const result = await acceptInvitation(params.token ?? "", Object.fromEntries(await request.formData()));
 
   if (!result.ok) return data({ error: result.error }, { status: 400 });

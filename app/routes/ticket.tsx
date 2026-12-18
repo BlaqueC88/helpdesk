@@ -3,6 +3,7 @@ import { data, Link, useFetcher, useLoaderData, type ActionFunctionArgs, type Lo
 import { Lock } from "lucide-react";
 
 import { suggestReply } from "../.server/ai";
+import { guardAiReply, tooManyResponse } from "../.server/limits";
 import { requireMember } from "../.server/auth";
 import { consumeMonthly, getEntitlement } from "../.server/entitlements";
 import { can, requireCan } from "../.server/permissions";
@@ -56,6 +57,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   if (intent === "suggest") {
     requireCan(member.role, "ticket.suggest_reply");
+
+    const decision = await guardAiReply(member.userId);
+    if (!decision.allowed) return tooManyResponse(decision);
 
     const found = await getTicket(member, number);
     if (!found) throw new Response("Ticket not found", { status: 404 });

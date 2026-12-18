@@ -40,6 +40,8 @@ Left to right: the manager's dashboard, the manager's reports, and what a reques
 - Every protected action checks sign-in, then permission (one permission table), then plan limits, on the server
 - Parameterised SQL and schema validation (zod) at every boundary
 - Invitation links are single use, expire after 7 days and are stored as hashes
+- Rate limits, counted in PostgreSQL so they work across serverless instances: sign-in attempts per IP and failed sign-ins per email (the shared demo accounts are exempt), sign-ups and invitation acceptances per IP, and AI reply drafts per user. Limits fail open if the counter store is down. Counters hold hashes, never raw IPs or emails.
+- Security headers on every response (`vercel.json`): a content security policy that blocks framing, plugins, base-tag injection and scripts from other sites, plus HSTS, nosniff, a referrer policy and a permissions policy. Scripts still allow `'unsafe-inline'` because the framework injects inline hydration scripts; a nonce-based policy is the next step.
 - The AI key stays on the server. Only public ticket messages are sent to the model, and emails, phone numbers and card-like numbers are masked first (see `docs/AI.md`)
 
 ## Tech stack
@@ -62,7 +64,7 @@ npm run dev              # http://localhost:5173
 
 The demo workspace uses `admin@acme-demo.test` (workspace admin), `manager@acme-demo.test`, `agent1@acme-demo.test` and `priya@acme-demo.test` (requester). The password for all of them is printed by the seed script. Without an `ANTHROPIC_API_KEY`, the reply suggester returns a clearly labelled mock draft.
 
-Checks: `npm run typecheck` and `npm run isolation-check`.
+Checks: `npm run typecheck`, `npm test` (unit tests for the rate limiter, the permission table, the SLA targets and the security headers) and `npm run isolation-check` (needs a database).
 
 ## Deploy to Vercel and Neon
 
@@ -103,7 +105,8 @@ docs/             architecture, AI workflow, data model
 | `milestone-3` | Saved tickets, replies, internal notes, live dashboard |
 | `milestone-4` | Invitations, members, teams, categories, workspace branding |
 | `milestone-5` | Knowledge base with full-text search, reports and SLA, demo data |
+| `milestone-6` | Rate limiting, security headers, automated unit tests |
 
 ## Not built yet
 
-Subscriptions and billing, email sending and password recovery, sign-in rate limiting, attachments, business-hours and per-workspace SLA targets, workspace switching for people in several workspaces, and automated unit tests beyond the isolation check.
+Subscriptions and billing, email sending and password recovery, attachments, business-hours and per-workspace SLA targets, workspace switching for people in several workspaces, and browser-level end-to-end tests.
