@@ -4,6 +4,18 @@ A multi-tenant helpdesk SaaS. Each company gets an isolated workspace where requ
 
 I built it as a portfolio project to practise multi-tenant design, authorization and an AI workflow. It was built milestone by milestone (the git tags `milestone-1` to `milestone-5` mark each stage) with AI assistance from Claude. I ran, tested and debugged every step, and I can explain how each part works.
 
+**Live demo:** https://helpdesk-nu-neon.vercel.app. The landing page has one-click sign-in for a requester, a support agent and a support manager. Everything in it is made-up demo data.
+
+![The landing page](docs/screenshots/landing.jpg)
+
+<p>
+  <img src="docs/screenshots/dashboard.jpg" width="32%" alt="The manager's dashboard: open tickets, high-priority tickets, agent workload and recent activity">
+  <img src="docs/screenshots/reports.jpg" width="32%" alt="Reports: tickets per day, first-response and resolution times, SLA compliance and agent workload">
+  <img src="docs/screenshots/tickets.jpg" width="32%" alt="A requester's own tickets, with status, priority and assignee">
+</p>
+
+Left to right: the manager's dashboard, the manager's reports, and what a requester sees. Each workspace picks its own brand colour, which is why the demo workspace is indigo while the landing page uses the product's default teal.
+
 ## What it does
 
 - **Workspaces and roles:** workspace admin, support manager, support agent and requester, plus invitations by one-time link
@@ -54,27 +66,22 @@ Checks: `npm run typecheck` and `npm run isolation-check`.
 
 ## Deploy to Vercel and Neon
 
-The app runs on Vercel and keeps its data in a Neon PostgreSQL database, in its own `helpdesk` schema, so it can share a database with other apps.
+The app runs on Vercel and keeps its data in a Neon PostgreSQL database.
 
-**The database role matters.** Neon's default role (`neondb_owner`) bypasses row-level security, so an app connected as it would ignore every tenant-isolation policy. The app therefore connects as a separate limited role, and in production it refuses to start as a role that can bypass row-level security. `db/neon-setup.mjs` creates that role, and `npm run isolation-check` proves the policies apply to it.
+**The database role matters.** Neon's default role (`neondb_owner`) bypasses row-level security, so an app connected as it would ignore every tenant-isolation policy. The app connects as a separate, limited role instead, and in production it refuses to start as a role that can bypass row-level security. `npm run isolation-check` proves the policies apply to that role.
 
-1. Put the owner's *direct* connection string and a new long random password in a local, git-ignored `.env.neon`:
-   ```
-   MIGRATE_URL=postgresql://neondb_owner:...@ep-xxxx.region.aws.neon.tech/neondb?sslmode=require
-   APP_DB_PASSWORD=<24+ letters and digits>
-   APP_DB_ROLE=helpdesk_app
-   ```
-2. Create the limited role, then the tables and their grants:
-   ```bash
-   node --env-file=.env.neon db/neon-setup.mjs
-   node --env-file=.env.neon db/migrate.mjs
-   ```
-3. Add `DATABASE_URL` to `.env.neon`: the *pooled* host (it contains `-pooler`) with user `helpdesk_app` and the new password. Then:
-   ```bash
-   node --env-file=.env.neon db/isolation-check.mjs   # all PASS
-   node --env-file=.env.neon db/seed-demo.mjs         # optional demo workspace
-   ```
-4. In Vercel, import the repo and set `DATABASE_URL` (the same pooled `helpdesk_app` string), `SESSION_SECRET` and optionally `ANTHROPIC_API_KEY`. Do not add the owner's `MIGRATE_URL` to Vercel.
+**Hosted tables live in the `public` schema.** Neon's pooled connections do not carry a custom `search_path`, so the hosted setup sets `DB_SCHEMA=public`. Local setups keep the `helpdesk` schema.
+
+One-off setup scripts, run from a machine with the project checked out:
+
+| Script | Runs as | Does |
+| --- | --- | --- |
+| `db/neon-setup.mjs` | owner, direct connection | Creates the limited `helpdesk_app` role, or resets its password |
+| `db/migrate.mjs` | owner, direct connection | Creates the tables and grants the limited role access |
+| `db/isolation-check.mjs` | limited role | Runs the 14 isolation checks; all must pass |
+| `db/seed-demo.mjs` | limited role | Creates the demo workspace |
+
+They read these environment variables: `MIGRATE_URL` (owner, direct host), `DATABASE_URL` (limited role, pooled host), `APP_DB_ROLE`, `APP_DB_PASSWORD` (letters and digits only) and `DB_SCHEMA=public`. Vercel only needs `DATABASE_URL` and `SESSION_SECRET`, plus `ANTHROPIC_API_KEY` if the AI suggester should call the real model. The owner's `MIGRATE_URL` never goes into Vercel.
 
 ## Project layout
 
