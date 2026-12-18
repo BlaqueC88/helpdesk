@@ -59,9 +59,9 @@ export default function Home() {
       </header>
 
       <main>
-        <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-14 pt-8 lg:grid-cols-[1fr_1.05fr] lg:gap-14 lg:pt-14">
+        <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-14 pt-8 md:grid-cols-[1fr_1.05fr] md:gap-14 md:pt-14">
           <div>
-            <h1 className="text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">Answers before the ticket is sent.</h1>
+            <h1 className="text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl md:text-6xl">Answers before the ticket is sent.</h1>
             <p className="mt-5 max-w-md text-lg leading-relaxed text-slate-700">
               Helpdesk is a shared inbox for support teams. While someone writes a ticket, it suggests the help articles that may already answer it. Each company keeps its own workspace.
             </p>
@@ -121,7 +121,7 @@ export default function Home() {
         </section>
 
         <section className="bg-[#0c2f2c] text-white">
-          <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 lg:grid-cols-[1fr_1.1fr] lg:gap-16">
+          <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-[1fr_1.1fr] md:gap-16">
             <div>
               <h2 className="text-3xl font-extrabold leading-tight tracking-tight">One company can never see another's tickets.</h2>
               <p className="mt-4 max-w-md leading-relaxed text-slate-200">
